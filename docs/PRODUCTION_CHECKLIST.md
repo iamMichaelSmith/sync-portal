@@ -18,7 +18,7 @@
 - [x] Data volume mount configured
 - [x] GitHub Actions CI
 
-## S3 later today
+## S3 production cutover
 - [ ] Create private bucket
 - [ ] Add IAM user/role with scoped permissions
 - [ ] Set AWS env vars in runtime

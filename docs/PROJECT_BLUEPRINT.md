@@ -111,22 +111,9 @@ This system gives Blakmarigold long-term control over data, branding, and workfl
 
 ---
 
-## Employment-ready Deliverables
-1. Product screenshots (home, library, playlists, admin)
-2. Architecture diagram
-3. Feature matrix + roadmap
-4. Case study writeup:
-   - problem
-   - approach
-   - technical stack
-   - design rationale
-   - outcomes / next milestones
-
----
-
-## Immediate Next Morning Revision Topics
+## Open product decisions
 1. Final brand colors + typography lock
-2. Exact metadata fields required for your sync process
+2. Exact metadata fields required for the sync process
 3. Supervisor pitch workflow preferences
 4. Domain + deployment target (Amplify vs Vercel + AWS assets)
 5. Asset upload rules (file size, naming convention, stems package format)

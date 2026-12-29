@@ -1,68 +1,126 @@
 # Sync Portal
 
-Production-baseline sync catalog app (DISCO-style workflow), built for Blakmarigold.
+Private music sync catalog for pitching tracks to supervisors, brands, and sync teams — with curated playlists and expiring share links.
 
-## Hiring manager snapshot
+## Problem
 
-This repo presents as a focused product prototype rather than a generic tutorial app:
+Music libraries often pitch over scattered Drive folders and generic file links. Sync Portal keeps masters, previews, stems, and clearance metadata in one branded workflow so teams can curate playlists and share controlled access without losing ownership of the catalog.
 
-- Clear business use case: private sync catalog management and playlist sharing
-- Practical full-stack scope: Next.js App Router UI, API routes, tokenized share pages, storage adapter surface
-- Deployment-minded baseline: Docker support, environment template, hardened headers, CI, and Playwright smoke coverage
-- Good signal for employers: shows product thinking, internal tooling experience, and incremental production hardening
+## Key features
 
-## Proof artifacts
+- **Library** — browse track metadata (BPM, key, mood, genre, vocals, clearance, stems)
+- **Pitch playlists** — curated packs tagged for briefs (action, drama, brand, etc.)
+- **Private share links** — tokenized `/share/:token` pages with configurable TTL
+- **Admin console** — create track metadata through validated API routes
+- **Storage adapter** — local mode for development; S3-shaped interface for production
+- **Ops baseline** — Docker, health check, security headers, GitHub Actions CI, Playwright smoke tests
 
-- Hiring-manager notes: `HIRING_MANAGER.md`
-- Evaluation walkthrough: `docs/EVALUATION_WALKTHROUGH.md`
-- Production checklist: `docs/PRODUCTION_CHECKLIST.md`
-- Project blueprint: `docs/PROJECT_BLUEPRINT.md`
-- Screenshots: `docs/screenshots/`
+## Tech stack
 
-## Local verification status
+| Layer | Choice |
+| --- | --- |
+| App | Next.js 16 (App Router), React 19, TypeScript |
+| UI | Tailwind CSS 4 |
+| Validation | Zod |
+| Storage | Local adapter (default) / AWS S3 target |
+| Optional data | Supabase client wired when env is present |
+| Runtime | Node 20, Docker multi-stage image |
+| Quality | ESLint, Playwright smoke tests, GitHub Actions |
 
-Last local pass in this workspace:
+## Architecture
 
-- `npm run lint` ✅
-- `npm run build` ✅
-- `npm run test:e2e` ✅
+```mermaid
+flowchart LR
+  Browser --> NextApp["Next.js App Router"]
+  NextApp --> Pages["UI: Library / Playlists / Admin / Share"]
+  NextApp --> API["Route Handlers"]
+  API --> Store["JSON file store"]
+  API --> Storage["Storage adapter"]
+  Storage --> Local["Local uploads"]
+  Storage --> S3["S3 presign stub"]
+  API --> Share["Tokenized share links"]
+```
 
-Playwright now runs against a dedicated local port (`3100` by default) so smoke tests do not get derailed by a busy `3000` on shared dev machines.
+Local development uses an on-disk JSON store under `data/` and `STORAGE_PROVIDER=local`. Switching to S3 is an adapter swap once AWS credentials and bucket policy are in place.
 
-That makes this repo interview-ready from both a code review and local verification standpoint.
+## Screenshots
 
-## What is now production-ready
+### Home
 
-- Next.js 16 App Router app with hardened headers
-- API routes for:
-  - `GET/POST /api/tracks`
-  - `GET/POST /api/playlists`
-  - `POST /api/playlists/:id/link` (real private link generation)
-  - `GET /api/health`
-  - `POST /api/uploads/presign` (storage adapter surface)
-- Admin metadata form wired to real API validation
-- Library + Playlists pages wired to live API data
-- Tokenized share pages: `/share/:token`
-- Dockerized runtime (`Dockerfile`, `docker-compose.yml`)
-- CI pipeline (lint + build + Playwright smoke tests)
-- Playwright smoke tests for core routes + health endpoint
+![Sync Portal home](docs/screenshots/home.png)
 
-## Storage architecture
+### Library
 
-- **Primary target:** AWS S3 (+ CloudFront)
-- **Current mode:** `STORAGE_PROVIDER=local` (so you can run immediately)
-- Vector DB is optional and **not** required for core storage/workflows.
+![Track library](docs/screenshots/library.png)
 
-## Local run
+### Playlists
+
+![Pitch playlists](docs/screenshots/playlists.png)
+
+### Admin
+
+![Admin upload console](docs/screenshots/admin.png)
+
+## Quick start
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`
+Open [http://localhost:3000](http://localhost:3000).
 
-## Quality checks
+### Docker
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+- App: [http://localhost:3000](http://localhost:3000)
+- Health: [http://localhost:3000/api/health](http://localhost:3000/api/health)
+
+## Usage
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Product home |
+| `/library` | Browse catalog tracks |
+| `/playlists` | View playlists and generate private links |
+| `/admin` | Create track metadata |
+| `/share/:token` | External playlist share page |
+
+### API
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/health` | Liveness / config sanity |
+| `GET`/`POST` | `/api/tracks` | List / create tracks |
+| `GET`/`POST` | `/api/playlists` | List / create playlists |
+| `POST` | `/api/playlists/:id/link` | Create expiring share link |
+| `POST` | `/api/uploads/presign` | Storage adapter upload URL |
+
+### Environment
+
+Copy `.env.example` to `.env` (or `.env.local`). Important variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `BASE_URL` | Public origin used when building share URLs |
+| `SIGNING_SECRET` | Secret for link signing (change for any shared deploy) |
+| `LINK_TTL_HOURS` | Share-link lifetime (default `168`) |
+| `STORAGE_PROVIDER` | `local` (default) or `s3` |
+| `AWS_REGION` / `AWS_S3_BUCKET` / `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Required when `STORAGE_PROVIDER=s3` |
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional Supabase client |
+
+Regenerate screenshots (optional):
+
+```bash
+npm run dev -- --hostname 127.0.0.1 --port 4012
+node scripts/capture-screenshots.mjs
+```
+
+## Tests
 
 ```bash
 npm run lint
@@ -70,30 +128,20 @@ npm run build
 npm run test:e2e
 ```
 
-## Docker run
+Playwright boots the app on port `3100` by default (`PLAYWRIGHT_PORT`) so it does not collide with a local `npm run dev` on `3000`.
+
+Or run everything:
 
 ```bash
-cp .env.example .env
-docker compose up --build
+npm run check
 ```
 
-App: `http://localhost:3000`
-Health: `http://localhost:3000/api/health`
+## What I built / learned
 
-## Environment
+- Shipped a DISCO-style sync portal end to end: App Router UI, Zod-validated APIs, tokenized share pages, and a swappable storage adapter.
+- Hardened the evaluation path with Docker, security headers, a health endpoint, CI, and Playwright smoke coverage on a dedicated port.
+- Kept production concerns explicit: S3 is the intended media store; local mode stays the default until AWS credentials and a real presign path are wired.
 
-Use `.env` (or `.env.local`) based on `.env.example`.
+## License
 
-Key values:
-- `BASE_URL`
-- `SIGNING_SECRET`
-- `LINK_TTL_HOURS`
-- `STORAGE_PROVIDER=local|s3`
-- `AWS_*` vars for S3 (when enabled)
-
-## Next step when you’re ready for S3
-
-1. Create private bucket + IAM upload policy
-2. Set AWS env vars
-3. Switch `STORAGE_PROVIDER=s3`
-4. Wire real S3 presign implementation in `src/lib/storage/index.ts`
+MIT — see [LICENSE](LICENSE).
